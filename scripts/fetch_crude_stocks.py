@@ -40,7 +40,8 @@ def main():
     body = json.dumps([{'vectorId': v, 'latestN': BAND_MONTHS}
                        for v in VECTORS.values()]).encode()
     req = urllib.request.Request(WDS, data=body,
-                                 headers={'Content-Type': 'application/json'})
+                                 headers={'Content-Type': 'application/json',
+                                          'User-Agent': 'canada-map-viz/1.0'})
     # StatCan occasionally times out (observed 2026-09-01 from a GitHub
     # runner); with a twice-monthly schedule, one blip must not fail the
     # run — retry with backoff before giving up.
