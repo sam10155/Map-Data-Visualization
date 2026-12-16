@@ -14,12 +14,14 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+# Build and deploy are separate jobs on purpose. As a single job,
+# deploy-pages ran within a second of the upload and intermittently failed
+# with 'No artifacts named "github-pages" were found' (4 of 12 runs,
+# 2026-12-10..16) even though the artifact had been uploaded — the artifact
+# listing hadn't caught up yet. The job boundary gives it time to.
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -68,5 +70,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
