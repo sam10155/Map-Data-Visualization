@@ -342,9 +342,18 @@
       }
 
       // ---- sub-toggle state (Rivers / Water levels) ----
-      const visible = { rivers: true, levels: true };
+      // Rivers start off: the pre-baked river geometry is heavy enough to
+      // lag the page, so it is only fetched/drawn once the user opts in.
+      const visible = { rivers: false, levels: true };
+      let staticRiversPromise = null;
+      function ensureStaticRivers() {
+        const m = mapRef;
+        if (!staticRiversPromise) staticRiversPromise = tryLoadStaticRivers();
+        staticRiversPromise.then(() => { if (mapRef === m && visible.rivers) refresh(m); });
+      }
       function applyVisibility() {
         if (!mapRef) return;
+        if (visible.rivers) ensureStaticRivers();
         [coarseGroup, osmGroup].forEach(g => {
           if (visible.rivers && !mapRef.hasLayer(g)) g.addTo(mapRef);
           if (!visible.rivers && mapRef.hasLayer(g)) mapRef.removeLayer(g);
@@ -571,8 +580,7 @@
           legendCtl = L.control({ position: 'bottomleft' });
           legendCtl.onAdd = () => { const d = L.DomUtil.create('div'); d.innerHTML = legendHTML(data.basins); return d; };
           legendCtl.addTo(m);
-          applyVisibility();
-          tryLoadStaticRivers().then(() => refresh(m));
+          applyVisibility();   // loads rivers only if that sub-toggle is on
         },
         unmount(m) {
           [basinGroup, coarseGroup, osmGroup, streamGroup, levelGroup].forEach(g => { if (m.hasLayer(g)) m.removeLayer(g); });
@@ -580,6 +588,7 @@
           streamGroup.clearLayers();
           levelGroup.clearLayers();
           levelsLoaded = false;
+          staticRiversPromise = null;   // osmGroup was cleared — reload on next opt-in
           Object.keys(cellCache).forEach(k => delete cellCache[k]);
           Object.keys(streamCache).forEach(k => delete streamCache[k]);
           if (legendCtl) { m.removeControl(legendCtl); legendCtl = null; }
